@@ -91,7 +91,8 @@ jobs:
 
       - name: Checkout Windows installer templates
         if: runner.os == 'Windows' && github.event_name == 'push'
-        # NSIS-Build is public, clone anonymously so forks without the REPO_TOKEN secret still work.
+        # NSIS-Build is private; forks without REPO_TOKEN skip the optional installers.
+        continue-on-error: true
         run: git clone --depth 1 https://github.com/SteamTools-Team/NSIS-Build.git ../NSIS-Build
 
       - name: Publish packages
