@@ -91,12 +91,8 @@ jobs:
 
       - name: Checkout Windows installer templates
         if: runner.os == 'Windows' && github.event_name == 'push'
-        uses: actions/checkout@v7
-        with:
-          repository: SteamTools-Team/NSIS-Build
-          path: NSIS-Build
-          token: ${{ secrets.REPO_TOKEN }}
-          persist-credentials: false
+        # NSIS-Build is public, clone anonymously so forks without the REPO_TOKEN secret still work.
+        run: git clone --depth 1 https://github.com/SteamTools-Team/NSIS-Build.git ../NSIS-Build
 
       - name: Publish packages
         env:
@@ -105,6 +101,8 @@ jobs:
 
       - name: Build Windows installers
         if: runner.os == 'Windows' && github.event_name == 'push'
+        # Installers are optional; a failure here must not block uploading the portable .7z packages.
+        continue-on-error: true
         run: dotnet run --project $env:PUBLISH_PROJECT --configuration Release --no-launch-profile --no-build -- nsis --rids $env:PUBLISH_RID --t latest --aot true
 
       - name: Stage release packages
@@ -129,6 +127,11 @@ jobs:
             foreach ($extension in $extensions) {
               $pattern = "^\[Release\] ${escapedProduct}_v(?<version>[^_]+)_${rid}_\d{6}_\d+$([regex]::Escape($extension))$"
               $packages = @($files | Where-Object Name -Match $pattern)
+              if ($extension -eq '.exe' -and $packages.Count -eq 0) {
+                # NSIS installers are optional; skip when their build failed.
+                Write-Warning "No $mode $extension package for $env:PUBLISH_RID; skipping."
+                continue
+              }
               if ($packages.Count -ne 1 -or $packages[0].Length -eq 0) {
                 throw "Expected one nonempty $mode $extension package for $env:PUBLISH_RID."
               }
